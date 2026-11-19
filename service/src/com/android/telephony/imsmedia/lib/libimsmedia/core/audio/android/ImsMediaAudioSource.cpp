@@ -273,7 +273,16 @@ void* ImsMediaAudioSource::run()
         if (mAudioStream != nullptr &&
                 AAudioStream_getState(mAudioStream) == AAUDIO_STREAM_STATE_STARTED)
         {
-            aaudio_result_t readSize = AAudioStream_read(mAudioStream, buffer, mBufferSize, 0);
+            /*
+             * AMR and AMR-WB encode 20 ms frames: read exactly one, waiting
+             * for it, so that every encoder input is one frame whatever the
+             * burst size of the input stream (30 ms on some devices).
+             */
+            const bool amr = mCodecType == kAudioCodecAmr || mCodecType == kAudioCodecAmrWb;
+            const int32_t frames = amr ? mSamplingRate / 50 : mBufferSize;
+            const int64_t timeoutNanos = amr ? 2 * 20 * 1000000LL : 0;
+            aaudio_result_t readSize =
+                    AAudioStream_read(mAudioStream, buffer, frames, timeoutNanos);
 
             if (readSize > 0)
             {
